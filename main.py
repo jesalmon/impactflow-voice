@@ -38,3 +38,22 @@ def parse_emotion(text: str) -> str:
 
 def strip_tags(text: str) -> str:
     return STRIP_TAGS_RE.sub("", text).strip()
+
+
+def parse_segments(result: list) -> list:
+    segments = []
+    for item in result:
+        text_raw = item.get("text", "")
+        timestamps = item.get("timestamp", [])
+        start = round(timestamps[0][0] / 1000.0, 3) if timestamps else 0.0
+        end = round(timestamps[-1][1] / 1000.0, 3) if timestamps else 0.0
+        segments.append(
+            {
+                "start": start,
+                "end": end,
+                "speaker": "Speaker_1",
+                "emotion": parse_emotion(text_raw),
+                "text": strip_tags(text_raw),
+            }
+        )
+    return segments
