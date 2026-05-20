@@ -70,3 +70,39 @@ def preprocess_audio(data: bytes) -> str:
         Path(tmp_path).unlink(missing_ok=True)
         raise
     return tmp_path
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global model
+    from funasr import AutoModel
+
+    t0 = time.time()
+    logger.info("Loading SenseVoice-Small...")
+    model = AutoModel(
+        model="iic/SenseVoiceSmall",
+        trust_remote_code=True,
+        vad_model="fsmn-vad",
+        vad_kwargs={"max_single_segment_time": 30000},
+        device="cpu",
+    )
+    logger.info(f"Model loaded in {time.time() - t0:.1f}s")
+    yield
+    model = None
+
+
+app = FastAPI(title="ImpactFlow Voice", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health():
+    if model is None:
+        return JSONResponse(status_code=503, content={"status": "loading"})
+    return {"status": "ok", "model": "SenseVoice-Small"}
