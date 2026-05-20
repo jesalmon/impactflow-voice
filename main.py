@@ -57,3 +57,12 @@ def parse_segments(result: list) -> list:
             }
         )
     return segments
+
+
+def preprocess_audio(data: bytes) -> str:
+    audio, _ = librosa.load(io.BytesIO(data), sr=SAMPLE_RATE, mono=True)
+    tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+    tmp_path = tmp.name
+    tmp.close()
+    sf.write(tmp_path, audio, SAMPLE_RATE)
+    return tmp_path
