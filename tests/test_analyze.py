@@ -2,6 +2,7 @@ import io
 
 import numpy as np
 import soundfile as sf
+import main as main_module
 
 
 def _make_wav_bytes() -> bytes:
@@ -71,6 +72,7 @@ def test_analyze_calls_model_with_correct_kwargs(client, mock_model):
     assert call_kwargs["language"] == "auto"
     assert call_kwargs["use_itn"] is True
     assert call_kwargs["merge_vad"] is True
+    assert call_kwargs["input"].endswith(".wav")
 
 
 def test_analyze_returns_500_on_inference_error(client, mock_model):
@@ -81,3 +83,13 @@ def test_analyze_returns_500_on_inference_error(client, mock_model):
     )
     assert response.status_code == 500
     assert response.json()["detail"] == "Inference failed"
+
+
+def test_analyze_returns_503_when_model_not_ready(client, mock_model, monkeypatch):
+    monkeypatch.setattr(main_module, "model", None)
+    response = client.post(
+        "/analyze",
+        files={"file": ("test.wav", _make_wav_bytes(), "audio/wav")},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Model not ready"

@@ -121,6 +121,9 @@ async def analyze(file: UploadFile = File(...)):
             detail=f"Unsupported format '{ext}'. Accepted: wav, mp3, m4a, flac.",
         )
 
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model not ready")
+
     logger.info(f"/analyze — file={file.filename}, content_type={file.content_type}")
     data = await file.read()
 
