@@ -1,0 +1,40 @@
+import io
+import logging
+import re
+import tempfile
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import librosa
+import soundfile as sf
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+logging.basicConfig(
+    format="%(asctime)s %(levelname)-8s %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+    level=logging.INFO,
+)
+logger = logging.getLogger(__name__)
+
+EMOTION_TAG_RE = re.compile(
+    r"<\|(HAPPY|SAD|ANGRY|FEARFUL|DISGUSTED|SURPRISED|NEUTRAL)\|>"
+)
+STRIP_TAGS_RE = re.compile(r"<\|[^|]+\|>")
+ACCEPTED_EXTENSIONS = {".wav", ".mp3", ".m4a", ".flac"}
+SAMPLE_RATE = 16_000
+
+model = None
+
+
+def parse_emotion(text: str) -> str:
+    match = EMOTION_TAG_RE.search(text)
+    if not match:
+        return "unknown"
+    return match.group(1).lower()
+
+
+def strip_tags(text: str) -> str:
+    return STRIP_TAGS_RE.sub("", text).strip()
