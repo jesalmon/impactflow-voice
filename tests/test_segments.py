@@ -50,3 +50,7 @@ def test_speaker_is_always_speaker_1():
     result = [{"text": "<|HAPPY|>Hi", "timestamp": [[0, 100]]}]
     segments = parse_segments(result)
     assert segments[0]["speaker"] == "Speaker_1"
+
+
+def test_empty_result_returns_empty_list():
+    assert parse_segments([]) == []

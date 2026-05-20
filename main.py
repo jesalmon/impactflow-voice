@@ -45,13 +45,13 @@ def parse_segments(result: list) -> list:
     for item in result:
         text_raw = item.get("text", "")
         timestamps = item.get("timestamp", [])
-        start = round(timestamps[0][0] / 1000.0, 3) if timestamps else 0.0
-        end = round(timestamps[-1][1] / 1000.0, 3) if timestamps else 0.0
+        start = round(timestamps[0][0] / 1000.0, 3) if timestamps and len(timestamps[0]) >= 1 else 0.0
+        end = round(timestamps[-1][1] / 1000.0, 3) if timestamps and len(timestamps[-1]) >= 2 else 0.0
         segments.append(
             {
                 "start": start,
                 "end": end,
-                "speaker": "Speaker_1",
+                "speaker": "Speaker_1",  # placeholder — diarization not yet implemented
                 "emotion": parse_emotion(text_raw),
                 "text": strip_tags(text_raw),
             }
