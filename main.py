@@ -64,5 +64,9 @@ def preprocess_audio(data: bytes) -> str:
     tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
     tmp_path = tmp.name
     tmp.close()
-    sf.write(tmp_path, audio, SAMPLE_RATE)
+    try:
+        sf.write(tmp_path, audio, SAMPLE_RATE)
+    except Exception:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise
     return tmp_path
