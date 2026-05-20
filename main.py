@@ -79,13 +79,17 @@ async def lifespan(app: FastAPI):
 
     t0 = time.time()
     logger.info("Loading SenseVoice-Small...")
-    model = AutoModel(
-        model="iic/SenseVoiceSmall",
-        trust_remote_code=True,
-        vad_model="fsmn-vad",
-        vad_kwargs={"max_single_segment_time": 30000},
-        device="cpu",
-    )
+    try:
+        model = AutoModel(
+            model="iic/SenseVoiceSmall",
+            trust_remote_code=True,
+            vad_model="fsmn-vad",
+            vad_kwargs={"max_single_segment_time": 30000},
+            device="cpu",
+        )
+    except Exception:
+        logger.exception("Model failed to load — server will not serve inference requests")
+        raise
     logger.info(f"Model loaded in {time.time() - t0:.1f}s")
     yield
     model = None
@@ -102,7 +106,7 @@ app.add_middleware(
 
 
 @app.get("/health")
-def health():
+async def health():
     if model is None:
         return JSONResponse(status_code=503, content={"status": "loading"})
     return {"status": "ok", "model": "SenseVoice-Small"}
