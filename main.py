@@ -110,3 +110,49 @@ async def health():
     if model is None:
         return JSONResponse(status_code=503, content={"status": "loading"})
     return {"status": "ok", "model": "SenseVoice-Small"}
+
+
+@app.post("/analyze")
+async def analyze(file: UploadFile = File(...)):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ACCEPTED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported format '{ext}'. Accepted: wav, mp3, m4a, flac.",
+        )
+
+    logger.info(f"/analyze — file={file.filename}, content_type={file.content_type}")
+    data = await file.read()
+
+    tmp_path = None
+    try:
+        try:
+            tmp_path = preprocess_audio(data)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=400, detail=f"Audio decode failed: {exc}"
+            ) from exc
+
+        t0 = time.time()
+        result = model.generate(
+            input=tmp_path,
+            cache={},
+            language="auto",
+            use_itn=True,
+            batch_size_s=60,
+            merge_vad=True,
+            merge_length_s=15,
+        )
+        elapsed = time.time() - t0
+        segments = parse_segments(result)
+        logger.info(f"/analyze — inference done in {elapsed:.1f}s, {len(segments)} segments")
+        return {"segments": segments}
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("/analyze — inference failed")
+        raise HTTPException(status_code=500, detail="Inference failed")
+    finally:
+        if tmp_path:
+            Path(tmp_path).unlink(missing_ok=True)
