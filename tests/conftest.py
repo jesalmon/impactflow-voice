@@ -20,10 +20,20 @@ def mock_model():
 
 
 @pytest.fixture
-def client(mock_model):
-    """TestClient with FunASR model mocked — lifespan runs but skips real model download."""
-    # The stub module is already in sys.modules; just replace AutoModel on it.
-    with patch("funasr.AutoModel", return_value=mock_model):
+def mock_vad():
+    m = MagicMock()
+    m.generate.return_value = [{"key": "test", "value": [[0, 1000]]}]
+    return m
+
+
+@pytest.fixture
+def client(mock_model, mock_vad):
+    """TestClient with both FunASR models mocked.
+
+    lifespan calls AutoModel twice: first for SenseVoice, second for fsmn-vad.
+    side_effect as a list makes the first call return mock_model and the second mock_vad.
+    """
+    with patch("funasr.AutoModel", side_effect=[mock_model, mock_vad]):
         from main import app
         with TestClient(app) as c:
             yield c
