@@ -12,7 +12,7 @@ import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 logging.basicConfig(
     format="%(asctime)s %(levelname)-8s %(message)s",
@@ -22,17 +22,59 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 EMOTION_TAG_RE = re.compile(
-    r"<\|(HAPPY|SAD|ANGRY|FEARFUL|DISGUSTED|SURPRISED|NEUTRAL)\|>"
+    r"<\|(HAPPY|SAD|ANGRY|FEARFUL|DISGUSTED|SURPRISED|NEUTRAL)\|>", re.IGNORECASE
 )
 STRIP_TAGS_RE = re.compile(r"<\|[^|]+\|>")
 ACCEPTED_EXTENSIONS = {".wav", ".mp3", ".m4a", ".flac"}
 LANG_TAG_RE = re.compile(r"<\|(?:en|zh|ja|ko|yue|nospeech)\|>")
 SAMPLE_RATE = 16_000
+LANGUAGE = "en"  # set to "auto" for multilingual, or "zh", "ja", "ko", etc.
 WS_SILENCE_MARGIN_MS = 300  # trailing silence before a VAD segment is considered done
 WS_VAD_INTERVAL = SAMPLE_RATE  # re-run VAD after this many new samples
 
 model = None
 vad_model = None
+
+
+def _speaker_embedding(audio: np.ndarray) -> np.ndarray:
+    mfcc = librosa.feature.mfcc(y=audio, sr=SAMPLE_RATE, n_mfcc=40)
+    delta = librosa.feature.delta(mfcc)
+    vec = np.concatenate([mfcc.mean(axis=1), mfcc.std(axis=1),
+                          delta.mean(axis=1), delta.std(axis=1)])
+    norm = np.linalg.norm(vec)
+    return vec / (norm + 1e-8)
+
+
+class SpeakerTracker:
+    """Per-session speaker tracker using MFCC cosine similarity."""
+
+    _THRESHOLD = 0.92
+    _MIN_SAMPLES = SAMPLE_RATE // 2  # 0.5 s minimum for a reliable embedding
+
+    def __init__(self):
+        self._speakers: list[tuple[np.ndarray, str]] = []
+        self._count = 0
+
+    def assign(self, audio: np.ndarray) -> str:
+        if len(audio) < self._MIN_SAMPLES:
+            return self._speakers[-1][1] if self._speakers else "Speaker_1"
+        try:
+            emb = _speaker_embedding(audio)
+        except Exception:
+            return self._speakers[-1][1] if self._speakers else "Speaker_1"
+        if not self._speakers:
+            return self._new(emb)
+        sims = [float(np.dot(emb, e)) for e, _ in self._speakers]
+        best = int(np.argmax(sims))
+        if sims[best] >= self._THRESHOLD:
+            return self._speakers[best][1]
+        return self._new(emb)
+
+    def _new(self, emb: np.ndarray) -> str:
+        self._count += 1
+        label = f"Speaker_{self._count}"
+        self._speakers.append((emb, label))
+        return label
 
 
 def parse_emotion(text: str) -> str:
@@ -139,6 +181,11 @@ app.add_middleware(
 )
 
 
+@app.get("/test_stream.html", include_in_schema=False)
+async def test_stream():
+    return FileResponse(Path(__file__).parent / "test_stream.html", media_type="text/html")
+
+
 @app.get("/health")
 async def health():
     if model is None or vad_model is None:
@@ -177,13 +224,22 @@ async def analyze(file: UploadFile = File(...)):
         result = model.generate(
             input=tmp_path,
             cache={},
-            language="auto",
+            language=LANGUAGE,
             use_itn=True,
             batch_size_s=60,
             merge_vad=False,
         )
         elapsed = time.time() - t0
         segments = parse_sensevoice_result(result, vad_boundaries)
+
+        # Speaker assignment
+        tracker = SpeakerTracker()
+        audio, _ = sf.read(tmp_path)
+        for seg, (start_ms, end_ms) in zip(segments, vad_boundaries):
+            s = int(start_ms / 1000 * SAMPLE_RATE)
+            e = int(end_ms / 1000 * SAMPLE_RATE)
+            seg["speaker"] = tracker.assign(audio[s:e])
+
         logger.info(f"/analyze — inference done in {elapsed:.1f}s, {len(segments)} segments")
         return {"segments": segments}
 
@@ -211,6 +267,7 @@ async def ws_analyze(websocket: WebSocket):
 
     logger.info("/ws/analyze — client connected")
 
+    tracker = SpeakerTracker()
     pcm_chunks: list[np.ndarray] = []
     processed_end_ms: float = 0.0
     samples_at_last_vad: int = 0
@@ -255,17 +312,28 @@ async def ws_analyze(websocket: WebSocket):
                     await asyncio.to_thread(sf.write, seg_path, seg_audio, SAMPLE_RATE)
                     result = await asyncio.to_thread(
                         model.generate,
-                        input=seg_path, cache={}, language="auto",
+                        input=seg_path, cache={}, language=LANGUAGE,
                         use_itn=True, batch_size_s=60, merge_vad=False,
                     )
-                    text = result[0].get("text", "") if result else ""
+                    item = result[0] if result else {}
+                    text = item.get("text", "")
+                    logger.info(f"/ws/analyze — raw result keys: {list(item.keys())!r}  text: {text!r}")
+                    # Parse emotion from the full text before splitting — the emotion
+                    # tag may appear before the language tag on short clips, which
+                    # would be lost if we searched only within each split chunk.
+                    emotion = parse_emotion(text)
+                    if emotion == "unknown":
+                        raw = item.get("emotion", "")
+                        if raw:
+                            emotion = raw.lower()
+                    speaker = await asyncio.to_thread(tracker.assign, seg_audio)
                     chunks = [c.strip() for c in LANG_TAG_RE.split(text) if c.strip()]
                     for chunk in chunks:
                         await websocket.send_json({
                             "start": round(start_ms / 1000, 3),
                             "end": round(end_ms / 1000, 3),
-                            "speaker": "Speaker_1",
-                            "emotion": parse_emotion(chunk),
+                            "speaker": speaker,
+                            "emotion": emotion,
                             "text": strip_tags(chunk),
                         })
                     processed_end_ms = end_ms

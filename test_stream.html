@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ImpactFlow Voice — Stream Test</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f11;
+      color: #e8e8ec;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    h1 { font-size: 1.4rem; font-weight: 600; margin-bottom: 6px; }
+    .subtitle { font-size: 0.85rem; color: #888; margin-bottom: 32px; }
+
+    .server-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 480px;
+      margin-bottom: 24px;
+    }
+    .server-row input {
+      flex: 1;
+      background: #1c1c1f;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #e8e8ec;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+    }
+    .server-row input:focus { outline: none; border-color: #6c6cff; }
+
+    .btn {
+      padding: 12px 28px;
+      border-radius: 50px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-start { background: #6c6cff; color: #fff; }
+    .btn-stop  { background: #ff4c6c; color: #fff; display: none; }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .status {
+      margin: 16px 0;
+      font-size: 0.85rem;
+      color: #888;
+      min-height: 20px;
+    }
+    .status.connected { color: #4cffb0; }
+    .status.error     { color: #ff6c6c; }
+    .status.recording { color: #ffcc44; }
+
+    .viz {
+      width: 100%;
+      max-width: 480px;
+      height: 64px;
+      background: #1c1c1f;
+      border-radius: 10px;
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .segments {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .segment {
+      background: #1c1c1f;
+      border-radius: 10px;
+      padding: 14px 16px;
+      border-left: 3px solid #6c6cff;
+      animation: fadein 0.3s ease;
+    }
+    .segment.happy     { border-color: #ffcc44; }
+    .segment.sad       { border-color: #6699ff; }
+    .segment.angry     { border-color: #ff4c6c; }
+    .segment.fearful   { border-color: #cc88ff; }
+    .segment.disgusted { border-color: #88cc44; }
+    .segment.surprised { border-color: #ff9944; }
+    .segment.neutral   { border-color: #888; }
+
+    .seg-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #888;
+      margin-bottom: 6px;
+    }
+    .seg-speaker {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #aaa;
+      background: #2a2a2e;
+      border-radius: 4px;
+      padding: 1px 7px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .seg-emotion {
+      text-transform: capitalize;
+      font-weight: 600;
+    }
+    .seg-text { font-size: 0.95rem; line-height: 1.5; }
+
+    @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .clear-btn {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      background: none;
+      border: 1px solid #333;
+      color: #888;
+      padding: 6px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .clear-btn:hover { border-color: #666; color: #ccc; }
+  </style>
+</head>
+<body>
+  <h1>ImpactFlow Voice</h1>
+  <p class="subtitle">Live stream test — mic → WebSocket → transcription</p>
+
+  <div class="server-row">
+    <input id="wsUrl" type="text" value="ws://192.168.11.139:8001/ws/analyze" />
+  </div>
+
+  <button class="btn btn-start" id="startBtn" onclick="startRecording()">Start Recording</button>
+  <button class="btn btn-stop"  id="stopBtn"  onclick="stopRecording()">Stop & Flush</button>
+
+  <div class="status" id="status">Ready — tap Start to begin.</div>
+
+  <div class="viz"><canvas id="viz"></canvas></div>
+
+  <div class="segments" id="segments"></div>
+  <button class="clear-btn" onclick="clearSegments()">Clear results</button>
+
+  <script>
+    let ws, audioCtx, source, processor, stream, animFrame;
+    const TARGET_SR = 16000;
+    const CHUNK_SAMPLES = 2048; // ~128 ms at 16 kHz
+
+    function setStatus(msg, cls) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = 'status' + (cls ? ' ' + cls : '');
+    }
+
+    // ── Waveform visualiser ──────────────────────────────────────────────────
+    const canvas = document.getElementById('viz');
+    const ctx2d  = canvas.getContext('2d');
+    let analyser, vizData;
+
+    function drawViz() {
+      if (!analyser) return;
+      animFrame = requestAnimationFrame(drawViz);
+      analyser.getByteTimeDomainData(vizData);
+      const W = canvas.offsetWidth * devicePixelRatio;
+      const H = canvas.offsetHeight * devicePixelRatio;
+      canvas.width = W; canvas.height = H;
+      ctx2d.clearRect(0, 0, W, H);
+      ctx2d.strokeStyle = '#6c6cff';
+      ctx2d.lineWidth = 2;
+      ctx2d.beginPath();
+      const sliceW = W / vizData.length;
+      let x = 0;
+      for (let i = 0; i < vizData.length; i++) {
+        const v = vizData[i] / 128.0;
+        const y = (v * H) / 2;
+        i === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y);
+        x += sliceW;
+      }
+      ctx2d.stroke();
+    }
+
+    // ── Recording ────────────────────────────────────────────────────────────
+    async function startRecording() {
+      const url = document.getElementById('wsUrl').value.trim();
+      setStatus('Connecting…');
+
+      ws = new WebSocket(url);
+      ws.binaryType = 'arraybuffer';
+
+      ws.onopen = async () => {
+        setStatus('Connected — opening mic…', 'connected');
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: {
+            sampleRate: TARGET_SR, channelCount: 1, echoCancellation: true, noiseSuppression: true
+          }});
+        } catch (e) {
+          setStatus('Mic access denied: ' + e.message, 'error');
+          ws.close(); return;
+        }
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: TARGET_SR });
+        source   = audioCtx.createMediaStreamSource(stream);
+
+        // Visualiser
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        vizData  = new Uint8Array(analyser.frequencyBinCount);
+        source.connect(analyser);
+        drawViz();
+
+        // ScriptProcessor for PCM capture (broad Safari compat)
+        processor = audioCtx.createScriptProcessor(CHUNK_SAMPLES, 1, 1);
+        source.connect(processor);
+        processor.connect(audioCtx.destination);
+
+        processor.onaudioprocess = (e) => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          const float32 = e.inputBuffer.getChannelData(0);
+          // Convert Float32 [-1,1] → Int16
+          const int16 = new Int16Array(float32.length);
+          for (let i = 0; i < float32.length; i++) {
+            const s = Math.max(-1, Math.min(1, float32[i]));
+            int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          ws.send(int16.buffer);
+        };
+
+        document.getElementById('startBtn').style.display = 'none';
+        document.getElementById('stopBtn').style.display  = 'inline-block';
+        setStatus('🔴 Recording…', 'recording');
+      };
+
+      ws.onmessage = (e) => {
+        try {
+          const seg = JSON.parse(e.data);
+          addSegment(seg);
+        } catch { /* ignore non-JSON */ }
+      };
+
+      ws.onerror = () => setStatus('WebSocket error — is the server running?', 'error');
+      ws.onclose = () => {
+        if (document.getElementById('stopBtn').style.display !== 'none') {
+          setStatus('Connection closed.', 'error');
+          cleanup();
+        }
+      };
+    }
+
+    function stopRecording() {
+      setStatus('Flushing…');
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send('end');
+        // Give server a moment to flush, then close
+        setTimeout(() => { ws.close(); cleanup(); setStatus('Done.'); }, 1500);
+      } else {
+        cleanup(); setStatus('Done.');
+      }
+    }
+
+    function cleanup() {
+      if (processor) { processor.disconnect(); processor = null; }
+      if (source)    { source.disconnect();    source    = null; }
+      if (analyser)  { analyser.disconnect();  analyser  = null; }
+      if (audioCtx)  { audioCtx.close();       audioCtx  = null; }
+      if (stream)    { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+      document.getElementById('startBtn').style.display = 'inline-block';
+      document.getElementById('stopBtn').style.display  = 'none';
+    }
+
+    // ── Results ──────────────────────────────────────────────────────────────
+    function addSegment(seg) {
+      const container = document.getElementById('segments');
+      const div = document.createElement('div');
+      div.className = 'segment ' + (seg.emotion || 'neutral');
+      const t = (s) => s != null ? s.toFixed(2) + 's' : '?';
+      div.innerHTML = `
+        <div class="seg-meta">
+          <span>${t(seg.start)} – ${t(seg.end)}</span>
+          <span class="seg-speaker">${seg.speaker || ''}</span>
+          <span class="seg-emotion">${seg.emotion || 'unknown'}</span>
+        </div>
+        <div class="seg-text">${seg.text || '(no text)'}</div>
+      `;
+      container.prepend(div); // newest on top
+    }
+
+    function clearSegments() {
+      document.getElementById('segments').innerHTML = '';
+    }
+  </script>
+</body>
+</html>

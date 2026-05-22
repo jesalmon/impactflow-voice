@@ -1,0 +1,16 @@
+services:
+  voice:
+    build: .
+    image: impactflow-voice:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8001"   # only exposed to localhost — rev proxy handles external TLS
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all

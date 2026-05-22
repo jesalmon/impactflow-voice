@@ -87,6 +87,8 @@ asyncio.run(stream("recording.wav"))
 
 ## Setup
 
+### Local (Python)
+
 **Requires Python 3.10+ and ~2 GB disk for model weights (downloaded on first run).**
 
 ```bash
@@ -94,8 +96,6 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
-
-## Running
 
 ```bash
 uvicorn main:app --port 8001
@@ -106,6 +106,23 @@ Models load at startup (~10–30s on first run while weights download, ~10s ther
 ```
 INFO  Models loaded in 8.7s
 INFO  Application startup complete.
+```
+
+### Docker (GPU)
+
+**Requires Docker with the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) for GPU access.**
+
+Model weights are baked into the image at build time, so container startup is fast (~10s).
+
+```bash
+docker compose up --build
+```
+
+The service binds to `127.0.0.1:8001` only — intended to sit behind a reverse proxy that handles external TLS. To build the image without Compose:
+
+```bash
+docker build -t impactflow-voice .
+docker run --gpus all -p 127.0.0.1:8001:8001 impactflow-voice
 ```
 
 ## Tests

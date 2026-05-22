@@ -1,0 +1,29 @@
+[   92633ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ http://localhost:8001/test_stream.html:210
+[  119841ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ http://localhost:8001/test_stream.html:210
+[  209856ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ http://localhost:8001/test_stream.html:210
+[  373326ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://192.168.11.139:8001/favicon.ico:0
+[ 1181015ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ https://voice.teamci.org//test_stream.html:0
+[ 1181031ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ https://voice.teamci.org/favicon.ico:0
+[ 2483638ms] [ERROR] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://voice.teamci.org//ws/analyze'. This request has been blocked; this endpoint must be available over WSS. @ https://voice.teamci.org/test_stream.html:185
+[ 2483649ms] SecurityError: Failed to construct 'WebSocket': An insecure WebSocket connection may not be initiated from a page loaded over HTTPS.
+    at startRecording (https://voice.teamci.org/test_stream.html:186:12)
+    at HTMLButtonElement.onclick (https://voice.teamci.org/test_stream.html:133:74)
+[ 2492582ms] [WARNING] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.168.11.139:8001/ws/analyze'. This endpoint should be available via WSS. Insecure access is deprecated. @ https://voice.teamci.org/test_stream.html:185
+[ 2492582ms] [WARNING] Connecting to a non-secure WebSocket server from a secure origin is deprecated. @ https://voice.teamci.org/test_stream.html:185
+[ 2528409ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ https://voice.teamci.org/test_stream.html:210
+[ 2922977ms] [WARNING] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.168.11.139:8001/ws/analyze'. This endpoint should be available via WSS. Insecure access is deprecated. @ https://voice.teamci.org/test_stream.html:185
+[ 2922977ms] [WARNING] Connecting to a non-secure WebSocket server from a secure origin is deprecated. @ https://voice.teamci.org/test_stream.html:185
+[ 2923312ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ https://voice.teamci.org/test_stream.html:210
+[ 3742510ms] [WARNING] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.168.11.139:8001/ws/analyze'. This endpoint should be available via WSS. Insecure access is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 3742510ms] [WARNING] Connecting to a non-secure WebSocket server from a secure origin is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 3742828ms] [WARNING] The ScriptProcessorNode is deprecated. Use AudioWorkletNode instead. (https://bit.ly/audio-worklet) @ https://voice.teamci.org/test_stream.html:220
+[ 4487841ms] [WARNING] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.168.11.139:8001/ws/analyze'. This endpoint should be available via WSS. Insecure access is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 4487841ms] [WARNING] Connecting to a non-secure WebSocket server from a secure origin is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 4494194ms] [WARNING] Mixed Content: The page at 'https://voice.teamci.org/test_stream.html' was loaded over HTTPS, but attempted to connect to the insecure WebSocket endpoint 'ws://192.168.11.139:8001/ws/analyze'. This endpoint should be available via WSS. Insecure access is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 4494194ms] [WARNING] Connecting to a non-secure WebSocket server from a secure origin is deprecated. @ https://voice.teamci.org/test_stream.html:195
+[ 4573537ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/test_stream.html:0
+[ 4663547ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/favicon.ico:0
+[ 4677154ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/test_stream.html:0
+[ 4767170ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/favicon.ico:0
+[ 4835009ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/test_stream.html:0
+[ 4925025ms] [ERROR] Failed to load resource: the server responded with a status of 504 (Gateway Time-out) @ https://voice.teamci.org/favicon.ico:0

@@ -1,0 +1,7 @@
+- generic [active] [ref=e1]:
+  - heading "ImpactFlow Voice" [level=1] [ref=e2]
+  - paragraph [ref=e3]: Live stream test — mic → WebSocket → transcription
+  - textbox [ref=e5]: ws://192.168.11.139:8001/ws/analyze
+  - button "Start Recording" [ref=e6] [cursor=pointer]
+  - generic [ref=e7]: Ready — tap Start to begin.
+  - button "Clear results" [ref=e10] [cursor=pointer]
